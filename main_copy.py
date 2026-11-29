@@ -1,26 +1,41 @@
-from fastapi import FastAPI, HTTPException, status
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, HTTPException, status, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from uuid import uuid4
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import sessionmaker, DeclarativeBase, Mapped, mapped_column, Session
 
-app = FastAPI()
+
+DATABASE_URL = "postgresql://postgres:admin@localhost:15433/postgres"
+engine = create_engine(DATABASE_URL)
+Sessionlocal = sessionmaker(bind=engine)
+
+
+class Base(DeclarativeBase):
+    id: Mapped[str] = mapped_column(primary_key= True, default= lambda: str(uuid4()))
+
+class CategoryORM(Base):
+    __tablename__ = "categories"
+    name: Mapped[str]
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    print("СТАРТУЕМ!!!")
+    Base.metadata.create_all(bind=engine)
+    yield
+    
+app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
     allow_methods=["*"],
-    allow_origins="http://localhost:3000"
+    allow_origins={"http://localhost:3000"}
 )
 
-# book = ""
-
-# class BookSchema(BaseModel):
-#     book: str
-    
 class Category(BaseModel):
     name : str
     id : str
-    
-categories : list[Category] = []  
     
 class CategoryCreate(BaseModel):
     name: str
@@ -28,44 +43,46 @@ class CategoryCreate(BaseModel):
 class CategoryUpdate(BaseModel):
     name : str | None = None
     
-# @app.get("/books")
-# def read_book():
-#     return f"Любимая книга: {book}"
 
-# @app.post("/books")
-# def create_book(payload : BookSchema):
-#     global book
-#     book = payload.book
-#     return book
+def get_db():
+    db = Sessionlocal()
+    try:
+        yield db
+    finally:
+        db.close()    
 
+
+def categoty_orm_to_model(category_orm: CategoryORM)-> Category:
+    return Category(id = category_orm.id, name = category_orm.name)
+    
 @app.get("/categories")
-def read_categories():
-    return categories
-
+def read_categories(db : Session = Depends(get_db)):
+    category_from_db = db.scalars(select(CategoryORM)).all()
+    return [categoty_orm_to_model(cat) for cat in category_from_db]
 
 @app.post("/categories", status_code= status.HTTP_201_CREATED)
-def create_categories(payload: CategoryCreate):
-    new_category = Category(id = str(uuid4()), name = payload.name)
-    categories.append(new_category)
-    return new_category
+def create_categories(payload: CategoryCreate, db : Session = Depends(get_db)):
+    new_category = CategoryORM(name = payload.name)
+    db.add(new_category)
+    db.commit()
+    return categoty_orm_to_model(new_category)
 
 @app.patch("/categories/{id}")
-def update_categories(id: str, payload: CategoryUpdate):
-    for cat in categories:
-        if cat.id == id:
-            if payload.name is not None:
-                cat.name = payload.name
-            return cat
+def update_categories(id: str, payload: CategoryUpdate, db : Session = Depends(get_db)):
+    category_for_update = db.get(CategoryORM, id)
+    if category_for_update is None:
+        raise HTTPException(status_code=404, detail="Category not found")
+    if payload.name:
+        category_for_update.name = payload.name
         
-    raise HTTPException(status_code=404, detail="Category not found")
-        
+    db.commit()
+    return categoty_orm_to_model(category_for_update)
         
 @app.delete("/categories/{id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_categories(id : str):
-    for cat in categories:
-        if cat.id == id:
-            categories.remove(cat)
-            return
-        
-    raise HTTPException(status_code=404, detail= "No catrgory was found")
+def delete_categories(id : str, db : Session = Depends(get_db)):
+    category_for_delete = db.get(CategoryORM, id)
+    if category_for_delete is None:
+        raise HTTPException(status_code=404, detail= "No catrgory was found")
+    db.delete(category_for_delete)
+    db.commit()
             
