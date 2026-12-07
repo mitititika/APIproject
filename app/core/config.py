@@ -1,13 +1,15 @@
-from dataclasses import dataclass
+import os
+from functools import lru_cache
+from dotenv import load_dotenv
 
-@dataclass(frozen=True)
+load_dotenv()
+
+
 class Settings:
-    DATABASE_URL: str
-    cors_allowed_origin: list[str]
-    
-def get_settings() -> Settings:
-    return Settings(
-    DATABASE_URL = "postgresql+psycopg://postgres:admin@127.0.0.1:15432/postgres",
-    cors_allowed_origin = ["http://localhost:3000"],
-    )
-    
+    database_url: str = os.environ["DATABASE_URL"]
+    cors_origins: str = os.environ["CORS_ORIGINS"]
+
+
+@lru_cache
+def get_settings():
+    return Settings()

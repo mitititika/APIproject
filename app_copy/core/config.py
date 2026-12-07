@@ -1,16 +1,15 @@
-from dataclasses import dataclass
 import os
+from functools import lru_cache
 from dotenv import load_dotenv
-from pathlib import Path
 
-load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+load_dotenv()
 
 
-@dataclass(frozen=True)
 class Settings:
-    database_url: str = os.environ["DATABASE_URL"]
+    database_url: str = os.environ["DATABASE_URL_CATEGORIES"]
     cors_origins: str = os.environ["CORS_ORIGINS"]
 
 
+@lru_cache
 def get_settings():
     return Settings()
