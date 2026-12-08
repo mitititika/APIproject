@@ -1,14 +1,12 @@
-from contextlib import asynccontextmanager
-from fastapi import FastAPI, Response, Request
+import logging
+from time import perf_counter
+
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app_copy.api.routers.category import router
 from app_copy.core.config import Settings
-
-from time import perf_counter
 from app_copy.core.logging import configure_logging
-import logging
-
 
 settings = Settings()
 app = FastAPI()
@@ -21,12 +19,12 @@ app.state.request_count = 0
 @app.middleware("http")
 async def log_request(request: Request, call_next) -> Response:
     started_at = perf_counter()
-    
+
     try:
         response = await call_next(request)
     except Exception:
         duration_ms = (perf_counter() - started_at) * 1000
-    
+
         logger.exception(
             "Request failed: %s %s completed_in=%.2fms",
             request.method,
@@ -34,7 +32,7 @@ async def log_request(request: Request, call_next) -> Response:
             duration_ms,
         )
         raise
-        
+
     duration_ms = (perf_counter() - started_at) * 1000
 
     logger.info(
@@ -44,9 +42,9 @@ async def log_request(request: Request, call_next) -> Response:
         response.status_code,
         duration_ms,
     )
-        
+
     return response
-    
+
 
 @app.middleware("http")
 async def count_requests(request: Request, call_next) -> Response:
@@ -58,6 +56,7 @@ async def count_requests(request: Request, call_next) -> Response:
     response.headers["X-Request-Number"] = str(request_number)
 
     return response
+
 
 app.include_router(router)
 

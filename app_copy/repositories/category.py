@@ -5,7 +5,6 @@ from app_copy.models.category import CategoryORM
 
 
 class CategoryRepository:
-
     def __init__(self, db: Session):
         self.db = db
 

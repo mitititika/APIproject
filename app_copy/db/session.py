@@ -1,5 +1,6 @@
-from sqlalchemy.orm import sessionmaker
 from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
 from app_copy.core.config import get_settings
 
 settings = get_settings()
@@ -13,9 +14,4 @@ def get_db():
     try:
         yield db
     finally:
-        db.close()    
-
-
-
-
-
+        db.close()
